@@ -76,7 +76,7 @@ def solve_maze(rows, r, c):
             u = q[h]
             h += 1
             v = u - ww
-            if g[v] != 35 and own[v] < 0:
+            if own[v] < 0 and g[v] != 35:
                 d = other[v]
                 if d < 0:
                     own[v] = du
@@ -84,7 +84,7 @@ def solve_maze(rows, r, c):
                 elif du + d < cand:
                     cand = du + d
             v = u + ww
-            if g[v] != 35 and own[v] < 0:
+            if own[v] < 0 and g[v] != 35:
                 d = other[v]
                 if d < 0:
                     own[v] = du
@@ -92,7 +92,7 @@ def solve_maze(rows, r, c):
                 elif du + d < cand:
                     cand = du + d
             v = u - 1
-            if g[v] != 35 and own[v] < 0:
+            if own[v] < 0 and g[v] != 35:
                 d = other[v]
                 if d < 0:
                     own[v] = du
@@ -100,7 +100,7 @@ def solve_maze(rows, r, c):
                 elif du + d < cand:
                     cand = du + d
             v = u + 1
-            if g[v] != 35 and own[v] < 0:
+            if own[v] < 0 and g[v] != 35:
                 d = other[v]
                 if d < 0:
                     own[v] = du
