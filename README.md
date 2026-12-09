@@ -1,73 +1,36 @@
-# 64-Maze Blitz — Fastest Python Solver
+# 64-Maze Blitz: Fastest Python Solver
 
-Solver shortest-path tercepat untuk batch maze grid (bounty make.fun
-"64-Maze Blitz: Fastest Python Solver Wins", $2, gratis).
+Shortest-path solver for batches of up to 64 mazes. Reads
+`/input/<id>.in`, writes one answer per maze to `/output/<id>.out`
+(the shortest number of 4-directional steps from `S` to `E`, or `-1`).
+For local runs, `MAZE_INPUT_DIR` / `MAZE_OUTPUT_DIR` override the
+directories. Stdlib only, Python 3.13, no stdin/stdout use.
 
-## Cara jalan
+## Algorithm
 
-Grader:
+**Bidirectional BFS, level by level in lockstep.** Two searches grow
+at once — one from `S`, one from `E` — one level each per round.
+When a search steps onto a cell the other side already visited, the
+two distances add up to a candidate answer; the smallest candidate
+seen is the best so far. The search stops as soon as the two current
+frontier depths already reach that best (`la + lb >= best`), because
+no later meeting can beat it. It also stops as soon as either side
+runs out of frontier: that side has then visited everything it can
+reach, so the best meeting so far is final (or there is none and `E`
+is unreachable). This keeps unreachable "pocket" mazes cheap — the
+small side exhausts in a few levels instead of sweeping the open area.
 
-```sh
-python3 main.py
-```
+**Flat padded grid.** Each maze is laid out as one 1-D array with a
+ring of `#` around it, so a step outside the grid hits a wall
+automatically and no bounds check is needed. Distances live in two
+`list[int]` arrays (one per side); queues are plain lists with a head
+index, and the four neighbours are written out explicitly (up, down,
+left, right) instead of looping over offsets.
 
-Membaca satu-satunya file `*.in` di `/input` dan menulis jawaban ke
-`/output/<id>.out` (id sama dengan nama file input tanpa `.in`).
-Tidak membaca stdin, tidak menulis apa pun ke stdout.
+**Manhattan fast path.** A maze with no `#` at all is answered
+directly with `|r1 - r2| + |c1 - c2|`, no BFS.
 
-Lokal:
-
-```sh
-MAZE_INPUT_DIR=./examples/input MAZE_OUTPUT_DIR=./examples/out python3 main.py
-```
-
-## Format
-
-Input: baris 1 `T` (1..64). Per maze: baris `R C`, lalu `R` baris
-masing-masing tepat `C` karakter (`.` terbuka, `#` dinding, `S` start,
-`E` exit; tepat satu `S` dan satu `E`).
-
-Output: `T` baris, satu per maze sesuai urutan input — jumlah langkah
-4-arah tersedikit dari `S` ke `E`, atau `-1` kalau tidak terjangkau.
-Tidak pernah 0 (S dan E selalu sel berbeda).
-
-## Algoritma
-
-Bidirectional BFS, level demi level, dari S dan E secara bergantian
-(lockstep) di atas grid datar yang dipadding dinding satu sel:
-
-- Grid datar (indeks integer, bukan tuple), border dinding sehingga
-  tidak perlu cek batas dan langkah kiri dari kolom pertama tidak
-  bisa wrap ke baris atas.
-- Dua array jarak datar (`list[int]`), dua antrean berupa `list`
-  dengan head index (lebih cepat dari `collections.deque` di sini).
-- Empat tetangga di-unroll (tanpa loop/tuple offset) di hot loop.
-- Satu sisi tidak pernah meng-enqueue sel yang sudah dicapai sisi
-  lain: pertemuan dicatat sebagai kandidat jawaban, yang sekaligus
-  memangkas pencarian.
-- Berhenti begitu jumlah level yang selesai di kedua sisi mencapai
-  kandidat terbaik yang ditemukan — terbukti tidak ada path lebih
-  pendek yang belum ditemukan pada titik itu (setiap shortest path
-  pasti tersentuh kedua bola BFS di sekitar tengahnya sebelum
-  kondisi berhenti tercapai). Jadi jawaban yang dikembalikan adalah
-  shortest path yang benar, bukan sekadar pertemuan pertama.
-- Maze tanpa dinding sama sekali dijawab langsung dengan jarak
-  Manhattan (dinding dihitung dengan `bytes.count`, kecepatan C).
-
-Input dibaca sekali sebagai bytes lalu `split()` (kecepatan C).
-Output deterministik: tanpa randomness, tanpa waktu, tanpa iterasi
-dict/set — run yang sama selalu menulis byte yang identik.
-
-## Trade-off
-
-- Bidirectional dipilih atas BFS biasa karena di maze terbuka/koridor
-  kedua bola bertemu di tengah (kira-kira separuh sel yang dijelajahi
-  BFS biasa); di grid terbuka penuh tanpa dinding, fast path Manhattan
-  membuat solver praktis instan.
-- Dua array jarak dipertahankan (bukan satu array dengan tanda) supaya
-  kedua bola BFS tetap independen — ini yang membuat kondisi berhenti
-  `level_A + level_B >= best` terbukti benar; versi satu-array
-  memotong bola lawan dan merusak bukti itu.
-- Tidak dipakai A* / heap: overhead heap per node lebih mahal
-  daripada BFS di maze ini, dan A* runtuh ke kecepatan BFS-plus-heap
-  saat exit tidak terjangkau.
+**Parsing.** The whole file is read at once and split on whitespace
+(rows contain no spaces, so each row is one token); `S`/`E` are found
+with C-speed `bytes.find`. No dicts, sets, or per-cell tuples sit on
+the hot path.
